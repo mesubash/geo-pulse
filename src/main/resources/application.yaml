@@ -1,3 +1,15 @@
 spring:
   application:
     name: geo-pulse
+
+  kafka:
+    bootstrap-servers:
+      - localhost:9092
+    producer:
+      key-serializer:
+        org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        # plain JSON on the wire, no Java class name in headers
+        spring.json.add.type.headers: false
+
