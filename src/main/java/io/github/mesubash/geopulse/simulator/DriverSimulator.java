@@ -1,4 +1,4 @@
-package io.github.mesubash.geopulse.simulation;
+package io.github.mesubash.geopulse.simulator;
 
 import io.github.mesubash.geopulse.event.LocationEvent;
 import org.slf4j.Logger;
