@@ -6,10 +6,20 @@ spring:
     bootstrap-servers:
       - localhost:9092
     producer:
-      key-serializer:
-        org.apache.kafka.common.serialization.StringSerializer
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all
+      batch-size: 16KB
+      retries: 2147483647
       properties:
-        # plain JSON on the wire, no Java class name in headers
         spring.json.add.type.headers: false
+        linger.ms: 20
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        delivery.timeout.ms: 120000   # total time budget for a send incl. retries
 
+
+geo:
+  simulator:
+    drivers: 50
+    interval-ms: 3000
