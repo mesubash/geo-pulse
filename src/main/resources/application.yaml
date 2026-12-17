@@ -23,3 +23,5 @@ geo:
   simulator:
     drivers: 50
     interval-ms: 3000
+  consumer:
+    crash-after: 0   # >0 -> halt the JVM mid-batch after N records (step 5 experiment)

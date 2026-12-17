@@ -5,6 +5,7 @@ import io.github.mesubash.geopulse.event.LocationEvent;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
@@ -12,6 +13,7 @@ import org.apache.kafka.common.errors.WakeupException;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
 import org.springframework.stereotype.Component;
@@ -29,15 +31,20 @@ public class LocationConsumer {
     private final KafkaConsumer<String, LocationEvent> consumer;
     private final Thread pollThread = Thread.ofPlatform().name("location-consumer").unstarted(this::pollLoop);
 
-    LocationConsumer(KafkaProperties kafkaProperties){
+    private final int crashAfter; // 0 = never; N = kill the JVM while processing the N-th record
+    private int processed;
+
+    LocationConsumer(KafkaProperties kafkaProperties,
+                     @Value("${geo.consumer.crash-after}") int crashAfter){
+        this.crashAfter = crashAfter;
         Map<String, Object> config = Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafkaProperties.getBootstrapServers(),
                 ConsumerConfig.GROUP_ID_CONFIG, "location-svc",
                 ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false,      // we decide when an offset is "done"
                 ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",  // new group -> start from the beginning
                 ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 100,
-                ConsumerConfig.MAX_POLL_INTERVAL_MS_CONFIG, 300_000
-
+                ConsumerConfig.MAX_POLL_INTERVAL_MS_CONFIG, 300_000,
+                ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG, 10_000      // no heartbeat for 10s -> member declared dead
         );
         // deserializers passed as objects -> target type known, no type headers needed
         this.consumer = new KafkaConsumer<>(config,
@@ -64,7 +71,9 @@ public class LocationConsumer {
 
                 for (TopicPartition tp : records.partitions()) {
                     var batch = records.records(tp);
-                    // "processing" for now = logging; Redis comes in step 5
+                    for (ConsumerRecord<String, LocationEvent> record : batch) {
+                        process(record);
+                    }
                     log.info("{} offsets {}..{} ({} records)",
                             tp, batch.getFirst().offset(), batch.getLast().offset(), batch.size());
                 }
@@ -75,6 +84,16 @@ public class LocationConsumer {
             log.info("shutting down consumer");
         } finally {
             consumer.close(); // leaves the group cleanly -> fast rebalance for others
+        }
+    }
+
+    // "processing" for now = counting; Redis comes in step 5b
+    private void process(ConsumerRecord<String, LocationEvent> record) {
+        processed++;
+        if (crashAfter > 0 && processed == crashAfter) {
+            log.warn("CRASH while processing {}-{}@{} -> this poll's offsets were never committed",
+                    record.topic(), record.partition(), record.offset());
+            Runtime.getRuntime().halt(1); // like kill -9: no finally, no close(), no commit
         }
     }
 
