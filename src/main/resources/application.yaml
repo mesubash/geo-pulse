@@ -45,5 +45,6 @@ geo:
     drivers: 50
     interval-ms: 3000
   location:
-    concurrency: 3   # consumer threads per instance for group location-svc  latest:
+    concurrency: 3   # consumer threads per instance for group location-svc
+  latest:
     abort-every: 0   # >0 -> abort every N-th forwarder transaction (step 11 experiment)
