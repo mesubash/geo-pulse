@@ -5,6 +5,8 @@ Real-time driver location streaming (Uber-like), built to learn **Apache Kafka**
 Simulated drivers publish GPS updates → Kafka → Redis GEO (latest position) → WebSocket → live map,
 plus a compacted "latest position" topic fed by an exactly-once pipeline, and Kafka Streams analytics.
 
+![Live map: 50 simulated drivers streaming through Kafka](docs/demo.gif)
+
 ## Stack
 Java 25 · Spring Boot 4.2 · Apache Kafka 4.1 (KRaft, single broker) · Kafka Streams · Redis 7.4 ·
 WebSocket + Leaflet · Docker Compose · Testcontainers
