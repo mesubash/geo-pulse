@@ -4,6 +4,7 @@ import io.github.mesubash.geopulse.event.LocationEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -13,6 +14,7 @@ import java.util.Random;
 
 import static io.github.mesubash.geopulse.config.KafkaTopicConfig.LOCATIONS_TOPIC;
 @Component
+@ConditionalOnProperty(name = "geo.simulator.enabled", havingValue = "true") // only one instance should produce
 public class DriverSimulator {
     private static final Logger log = LoggerFactory.getLogger(DriverSimulator.class);
     private static final double BASE_LAT = 27.7172; // Kathmandu

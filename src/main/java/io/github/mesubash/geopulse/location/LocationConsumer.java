@@ -5,10 +5,13 @@ import io.github.mesubash.geopulse.event.LocationEvent;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRebalanceListener;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.CooperativeStickyAssignor;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.errors.RebalanceInProgressException;
 import org.apache.kafka.common.errors.WakeupException;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.slf4j.Logger;
@@ -21,6 +24,7 @@ import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -51,7 +55,10 @@ public class LocationConsumer {
                 ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",  // new group -> start from the beginning
                 ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 100,
                 ConsumerConfig.MAX_POLL_INTERVAL_MS_CONFIG, 300_000,
-                ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG, 10_000      // no heartbeat for 10s -> member declared dead
+                ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG, 10_000,     // no heartbeat for 10s -> member declared dead
+                ConsumerConfig.GROUP_PROTOCOL_CONFIG, "classic",      // client-side assignment (KIP-848 "consumer" = broker-side)
+                // incremental rebalance: only moved partitions are revoked, the rest keep consuming
+                ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG, CooperativeStickyAssignor.class.getName()
         );
         // deserializers passed as objects -> target type known, no type headers needed
         this.consumer = new KafkaConsumer<>(config,
@@ -71,7 +78,17 @@ public class LocationConsumer {
 
     private void pollLoop() {
         try {
-            consumer.subscribe(List.of(LOCATIONS_TOPIC));
+            consumer.subscribe(List.of(LOCATIONS_TOPIC), new ConsumerRebalanceListener() {
+                @Override
+                public void onPartitionsRevoked(Collection<TopicPartition> partitions) {
+                    log.info("REVOKED  {}", partitions); // last chance to commit for these partitions
+                }
+
+                @Override
+                public void onPartitionsAssigned(Collection<TopicPartition> partitions) {
+                    log.info("ASSIGNED {} -> now own {}", partitions, consumer.assignment());
+                }
+            });
             while (true) {
                 ConsumerRecords<String, LocationEvent> records = consumer.poll(Duration.ofSeconds(1));
                 if (records.isEmpty()) continue;
@@ -85,7 +102,12 @@ public class LocationConsumer {
                             tp, batch.getFirst().offset(), batch.getLast().offset(), batch.size());
                 }
 
-                consumer.commitSync(); // commit AFTER processing -> at-least-once
+                try {
+                    consumer.commitSync(); // commit AFTER processing -> at-least-once
+                } catch (RebalanceInProgressException e) {
+                    // cooperative rebalance running: next poll() completes it; uncommitted records come back
+                    log.warn("commit skipped, rebalance in progress");
+                }
             }
         } catch (WakeupException e) {
             log.info("shutting down consumer");

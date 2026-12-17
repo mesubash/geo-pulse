@@ -1,6 +1,9 @@
 spring:
   application:
     name: geo-pulse
+  docker:
+    compose:
+      lifecycle-management: start-only   # app shutdown/crash must not stop Kafka for other instances
 
   kafka:
     bootstrap-servers:
@@ -21,6 +24,7 @@ spring:
 
 geo:
   simulator:
+    enabled: true    # extra instances: --geo.simulator.enabled=false --server.port=8082
     drivers: 50
     interval-ms: 3000
   consumer:
