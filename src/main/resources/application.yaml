@@ -35,6 +35,15 @@ spring:
         session.timeout.ms: 10000
         group.protocol: classic
         partition.assignment.strategy: org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+    streams:
+      application-id: geo-pulse-streams   # = consumer group id + prefix of internal topics
+      replication-factor: 1               # internal changelog/repartition topics (single broker)
+      state-dir: ${java.io.tmpdir}/geo-pulse-streams/${server.port:8080}  # RocksDB, one dir per instance
+      properties:
+        processing.guarantee: at_least_once
+        commit.interval.ms: 1000          # flush caches/commit every 1 s (default 30 s) -> results show up fast
+        # poison record: log and skip instead of killing the stream thread
+        deserialization.exception.handler: org.apache.kafka.streams.errors.LogAndContinueExceptionHandler
     listener:
       ack-mode: batch    # commit once per poll, after every record of it was processed (= our old loop)
 

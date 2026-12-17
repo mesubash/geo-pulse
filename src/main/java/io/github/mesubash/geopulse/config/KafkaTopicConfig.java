@@ -11,6 +11,7 @@ public class KafkaTopicConfig {
 
     public static final String LOCATIONS_TOPIC = "geo.locations";
     public static final String DRIVER_LATEST_TOPIC = "driver-latest";
+    public static final String DRIVER_SPEED_TOPIC = "geo.driver-speed";
 
     @Bean
     NewTopic locationsTopic() {
@@ -34,5 +35,11 @@ public class KafkaTopicConfig {
                 .config(TopicConfig.MIN_CLEANABLE_DIRTY_RATIO_CONFIG, "0.01")      // compact as soon as 1% is duplicates
                 .config(TopicConfig.DELETE_RETENTION_MS_CONFIG, "1000")            // tombstones (null value) vanish after 1 s
                 .build();
+    }
+
+    // Kafka Streams output: "driverId@windowStart" -> max km/h in that minute
+    @Bean
+    NewTopic driverSpeedTopic() {
+        return TopicBuilder.name(DRIVER_SPEED_TOPIC).partitions(6).replicas(1).build();
     }
 }
