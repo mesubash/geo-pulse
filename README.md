@@ -112,3 +112,6 @@ io.github.mesubash.geopulse
 ├── latest/     transactional forwarder → driver-latest
 └── streams/    Kafka Streams topology + /zones
 ```
+
+## License
+[MIT](LICENSE)
