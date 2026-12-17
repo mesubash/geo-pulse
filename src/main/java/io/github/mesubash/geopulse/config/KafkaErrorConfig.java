@@ -5,7 +5,7 @@ import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.apache.kafka.common.serialization.StringSerializer;
-import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
+import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
@@ -39,11 +39,11 @@ class KafkaErrorConfig {
      * After the record is in the DLT its offset is committed, so the partition is not blocked.
      */
     @Bean
-    DefaultErrorHandler kafkaErrorHandler(KafkaOperations<Object, Object> kafkaTemplate, KafkaProperties props) {
+    DefaultErrorHandler kafkaErrorHandler(KafkaOperations<Object, Object> kafkaTemplate, KafkaConnectionDetails kafka) {
         // a bad-JSON record arrives as raw byte[]: send those bytes unchanged, not re-encoded as JSON
         // ponytail: this producer is not a bean (a ProducerFactory bean would replace Boot's); it lives as long as the app
         var bytesTemplate = new KafkaTemplate<>(new DefaultKafkaProducerFactory<>(
-                Map.of(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, props.getBootstrapServers()),
+                Map.of(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers()),
                 new StringSerializer(), new ByteArraySerializer()));
 
         Map<Class<?>, KafkaOperations<?, ?>> templates = new LinkedHashMap<>(); // order matters: first match wins

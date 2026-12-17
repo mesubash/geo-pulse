@@ -20,7 +20,7 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
+import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
 import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
 import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
 import org.springframework.stereotype.Component;
@@ -56,12 +56,12 @@ class TransactionalLatestForwarder {
     private final Thread thread = Thread.ofPlatform().name("latest-forwarder").unstarted(this::loop);
     private long transactions;
 
-    TransactionalLatestForwarder(KafkaProperties props,
+    TransactionalLatestForwarder(KafkaConnectionDetails kafka,
                                  @Value("${server.port:8080}") int port,
                                  @Value("${geo.latest.abort-every}") int abortEvery) {
         this.abortEvery = abortEvery;
         this.consumer = new KafkaConsumer<>(Map.of(
-                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, props.getBootstrapServers(),
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),
                 ConsumerConfig.GROUP_ID_CONFIG, "latest-svc",
                 ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false,         // offsets go through the transaction
                 ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
@@ -72,7 +72,7 @@ class TransactionalLatestForwarder {
         var valueSerializer = new JacksonJsonSerializer<LocationEvent>();
         valueSerializer.setAddTypeInfo(false);
         this.producer = new KafkaProducer<>(Map.of(
-                ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, props.getBootstrapServers(),
+                ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),
                 // stable per instance: after a restart the broker fences the old "zombie" with the same id
                 ProducerConfig.TRANSACTIONAL_ID_CONFIG, "geo-latest-" + port,
                 ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true,          // required by transactions
