@@ -20,6 +20,20 @@ spring:
         enable.idempotence: true
         max.in.flight.requests.per.connection: 5
         delivery.timeout.ms: 120000   # total time budget for a send incl. retries
+    consumer:
+      enable-auto-commit: false        # the container commits, driven by listener.ack-mode
+      auto-offset-reset: earliest
+      max-poll-records: 100
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+      properties:
+        spring.json.value.default.type: io.github.mesubash.geopulse.event.LocationEvent
+        spring.json.use.type.headers: false   # producer sends no type headers
+        session.timeout.ms: 10000
+        group.protocol: classic
+        partition.assignment.strategy: org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+    listener:
+      ack-mode: batch    # commit once per poll, after every record of it was processed (= our old loop)
 
 
 geo:
@@ -27,5 +41,5 @@ geo:
     enabled: true    # extra instances: --geo.simulator.enabled=false --server.port=8082
     drivers: 50
     interval-ms: 3000
-  consumer:
-    crash-after: 0   # >0 -> halt the JVM mid-batch after N records (step 5 experiment)
+  location:
+    concurrency: 3   # consumer threads per instance for group location-svc
