@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-pulse — live drivers</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    html, body, #map { height: 100%; margin: 0; }
+    #status { position: absolute; top: 10px; right: 10px; z-index: 1000; background: #fff;
+              padding: 6px 10px; border-radius: 4px; font: 13px system-ui, sans-serif;
+              box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<div id="status">connecting…</div>
+<script>
+  const map = L.map('map').setView([27.7172, 85.3240], 14); // Kathmandu
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  const markers = new Map(); // driverId -> marker
+  const status = document.getElementById('status');
+  let updates = 0;
+
+  function connect() {
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/drivers`);
+    ws.onmessage = (msg) => {
+      const e = JSON.parse(msg.data);
+      let m = markers.get(e.driverId);
+      if (!m) {
+        m = L.circleMarker([e.lat, e.lon], { radius: 6, weight: 1, fillOpacity: .8 }).addTo(map);
+        markers.set(e.driverId, m);
+      }
+      m.setLatLng([e.lat, e.lon]).bindTooltip(`${e.driverId} · ${e.speedKm.toFixed(0)} km/h`);
+      status.textContent = `${markers.size} drivers · ${++updates} updates`;
+    };
+    ws.onclose = () => { status.textContent = 'disconnected, retrying…'; setTimeout(connect, 2000); };
+  }
+  connect();
+</script>
+</body>
+</html>
