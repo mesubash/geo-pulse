@@ -1,6 +1,7 @@
 package io.github.mesubash.geopulse.location;
 
 import io.github.mesubash.geopulse.event.LocationEvent;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.geo.Point;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -19,14 +20,17 @@ class LocationListener {
     static final String GEO_KEY = "drivers:geo"; // sorted set: member = driverId, score = geohash
 
     private final StringRedisTemplate redis;
+    private final long delayMs; // simulated slow processing (step 12 lag experiment)
 
-    LocationListener(StringRedisTemplate redis) {
+    LocationListener(StringRedisTemplate redis, @Value("${geo.location.delay-ms}") long delayMs) {
         this.redis = redis;
+        this.delayMs = delayMs;
     }
 
     // concurrency = consumer threads in THIS instance; 3 threads x 2 partitions each
     @KafkaListener(topics = LOCATIONS_TOPIC, groupId = "location-svc", concurrency = "${geo.location.concurrency}")
-    void onLocation(LocationEvent e) {
+    void onLocation(LocationEvent e) throws InterruptedException {
+        if (delayMs > 0) Thread.sleep(delayMs);
         if (Math.abs(e.lat()) > 85.05 || Math.abs(e.lon()) > 180) { // Redis GEO valid range
             throw new IllegalArgumentException("invalid coordinates for " + e.driverId());
         }

@@ -38,6 +38,11 @@ spring:
     listener:
       ack-mode: batch    # commit once per poll, after every record of it was processed (= our old loop)
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics   # /actuator/metrics/kafka.consumer.fetch.manager.records.lag.max
 
 geo:
   simulator:
@@ -46,5 +51,6 @@ geo:
     interval-ms: 3000
   location:
     concurrency: 3   # consumer threads per instance for group location-svc
+    delay-ms: 0      # >0 -> sleep per record = slow consumer (step 12 lag experiment)
   latest:
     abort-every: 0   # >0 -> abort every N-th forwarder transaction (step 11 experiment)
