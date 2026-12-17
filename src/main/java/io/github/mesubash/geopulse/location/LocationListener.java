@@ -27,6 +27,9 @@ class LocationListener {
     // concurrency = consumer threads in THIS instance; 3 threads x 2 partitions each
     @KafkaListener(topics = LOCATIONS_TOPIC, groupId = "location-svc", concurrency = "${geo.location.concurrency}")
     void onLocation(LocationEvent e) {
+        if (Math.abs(e.lat()) > 85.05 || Math.abs(e.lon()) > 180) { // Redis GEO valid range
+            throw new IllegalArgumentException("invalid coordinates for " + e.driverId());
+        }
         // GEOADD overwrites the member -> idempotent, at-least-once duplicates are harmless
         redis.opsForGeo().add(GEO_KEY, new Point(e.lon(), e.lat()), e.driverId()); // x = lon, y = lat
     }
