@@ -15,6 +15,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
+import org.springframework.data.geo.Point;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
 import org.springframework.stereotype.Component;
 
@@ -34,8 +36,13 @@ public class LocationConsumer {
     private final int crashAfter; // 0 = never; N = kill the JVM while processing the N-th record
     private int processed;
 
-    LocationConsumer(KafkaProperties kafkaProperties,
+    static final String GEO_KEY = "drivers:geo"; // one sorted set, member = driverId, score = geohash
+
+    private final StringRedisTemplate redis;
+
+    LocationConsumer(KafkaProperties kafkaProperties, StringRedisTemplate redis,
                      @Value("${geo.consumer.crash-after}") int crashAfter){
+        this.redis = redis;
         this.crashAfter = crashAfter;
         Map<String, Object> config = Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafkaProperties.getBootstrapServers(),
@@ -87,8 +94,10 @@ public class LocationConsumer {
         }
     }
 
-    // "processing" for now = counting; Redis comes in step 5b
+    // GEOADD overwrites the driver's member -> idempotent, so at-least-once duplicates are harmless
     private void process(ConsumerRecord<String, LocationEvent> record) {
+        LocationEvent e = record.value();
+        redis.opsForGeo().add(GEO_KEY, new Point(e.lon(), e.lat()), e.driverId()); // x = lon, y = lat
         processed++;
         if (crashAfter > 0 && processed == crashAfter) {
             log.warn("CRASH while processing {}-{}@{} -> this poll's offsets were never committed",
